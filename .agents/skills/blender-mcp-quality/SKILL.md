@@ -18,6 +18,55 @@ with **Blender 5.1**. Follow ALL sections strictly. Do not skip validation steps
 
 ---
 
+## 0. Pre-Modeling Planning (RECOMMENDED)
+
+Before writing any `bpy` code, follow this checklist to avoid aimless primitive
+placement and ensure the final result matches the user's intent.
+
+### 0.1 Anatomy inventory
+
+List the major visible parts of the asset before modeling:
+- **Primary masses** — body, head, chassis, building shell
+- **Connecting parts** — neck, arms, wheels, supports, beams
+- **Repeated details** — windows, bolts, buttons, fence segments, stairs
+- **Accessories** — antennae, belts, signs, decorative elements
+
+### 0.2 Proportion estimation
+
+Estimate key proportions as ratios derived from the user's description or
+reference image. Document at least three ratio estimates before building:
+
+```
+Example for a cartoon robot:
+- Body height : width  ≈ 1.5 : 1
+- Head : body height   ≈ 1 : 2
+- Arm length : body height ≈ 1 : 1
+- Leg length : body height ≈ 1 : 1.2
+```
+
+### 0.3 Build order
+
+Plan construction steps from large to small:
+1. **Blockout** — primary masses with simple primitives
+2. **Structure** — connecting parts, supports, joints
+3. **Detail** — repeated features, accessories, surface detail
+4. **Rigging** — armature, bone placement, weight assignment
+5. **Animation** — keyframes, constraints, paths
+6. **Polish** — materials, lighting, camera, render settings
+
+### 0.4 Single-step discipline
+
+Build only one logical unit per step. After each step:
+1. Verify placement using `get_object_info` (bounding box, location)
+2. Run the validation script from Section 1
+3. Compare the result to the user's description
+4. Fix issues before adding the next part
+
+> **Do not** stack multiple unverified parts. If a step produces a warning,
+> address it before moving on.
+
+---
+
 ## 1. MANDATORY: Post-Creation Validation
 
 After EVERY creation or modification step (adding objects, moving objects, applying
@@ -234,6 +283,25 @@ via `bpy.data` is possible. Operators require context setup, are slower, and les
 reliable in scripted contexts. Use operators only when no data-level alternative exists
 (e.g., `bpy.ops.object.transform_apply`, `bpy.ops.mesh.normals_make_consistent`).
 
+### 3.10 Use "Copy Data Path" to discover API paths
+
+Right-click any property in Blender's UI and select **Copy Data Path** or
+**Copy Full Data Path** to get the exact Python expression. This is the most
+reliable way to find correct property names — especially for new or renamed
+properties in 5.1. Blender's official best practices recommend this approach
+over guessing attribute names.
+
+### 3.11 Python threads are not supported
+
+Blender's Python API is **not thread-safe**. All `bpy` operations must run on
+the main thread. Do not use `threading` or `concurrent.futures` to parallelize
+Blender operations. From the official docs: "Python threads can be used for
+non-Blender operations, but accessing `bpy` from any thread other than the
+main thread will crash Blender."
+
+This is typically not a concern for MCP-based workflows (each `execute_blender_code`
+call runs sequentially), but avoid spawning threads inside your scripts.
+
 ---
 
 ## 4. Object Placement & Spatial Correctness
@@ -271,6 +339,63 @@ for bone in armature.data.bones:
         print(f"WARNING: Bone '{bone.name}' has near-zero length!")
 ```
 
+### 4.4 Contact/gap verification for joined parts
+
+When parts are supposed to physically touch (e.g., a wheel on an axle, a head
+on a neck, a post on a base), verify the contact numerically — do not rely on
+visual closeness alone. Run this after placing joined parts:
+
+```python
+import bpy
+import mathutils
+
+def check_contact(obj_a_name, obj_b_name, max_gap=0.02):
+    """Verify two objects are within contact tolerance.
+    Returns the gap distance between their closest bounding box faces."""
+    obj_a = bpy.data.objects.get(obj_a_name)
+    obj_b = bpy.data.objects.get(obj_b_name)
+    if not obj_a or not obj_b:
+        print(f"ERROR: Object not found: {obj_a_name if not obj_a else obj_b_name}")
+        return None
+
+    bpy.context.view_layer.update()
+
+    # Get world-space bounding boxes
+    bbox_a = [obj_a.matrix_world @ mathutils.Vector(c) for c in obj_a.bound_box]
+    bbox_b = [obj_b.matrix_world @ mathutils.Vector(c) for c in obj_b.bound_box]
+
+    # Axis-aligned extents
+    min_a = mathutils.Vector((min(c.x for c in bbox_a), min(c.y for c in bbox_a), min(c.z for c in bbox_a)))
+    max_a = mathutils.Vector((max(c.x for c in bbox_a), max(c.y for c in bbox_a), max(c.z for c in bbox_a)))
+    min_b = mathutils.Vector((min(c.x for c in bbox_b), min(c.y for c in bbox_b), min(c.z for c in bbox_b)))
+    max_b = mathutils.Vector((max(c.x for c in bbox_b), max(c.y for c in bbox_b), max(c.z for c in bbox_b)))
+
+    # Per-axis gap (negative = overlap, positive = gap)
+    gaps = []
+    for axis in range(3):
+        gap = max(min_a[axis] - max_b[axis], min_b[axis] - max_a[axis])
+        gaps.append(gap)
+
+    max_axis_gap = max(gaps)
+    axis_names = ['X', 'Y', 'Z']
+    worst = gaps.index(max_axis_gap)
+
+    if max_axis_gap > max_gap:
+        print(f"GAP: {obj_a_name} ↔ {obj_b_name}: {max_axis_gap:.4f} gap on {axis_names[worst]} — fix placement")
+    elif max_axis_gap > 0:
+        print(f"OK: {obj_a_name} ↔ {obj_b_name}: within tolerance (gap={max_axis_gap:.4f})")
+    else:
+        print(f"OK: {obj_a_name} ↔ {obj_b_name}: overlapping (penetration={abs(max_axis_gap):.4f})")
+    return max_axis_gap
+
+# Usage:
+# check_contact("Body", "Head", max_gap=0.02)
+# check_contact("Wheel_L", "Axle", max_gap=0.01)
+```
+
+Use this check for any parts the user expects to be physically connected.
+A gap larger than 0.02 Blender units is usually visible and should be fixed.
+
 ---
 
 ## 5. Materials & Shading
@@ -281,16 +406,40 @@ Use `ShaderNodeBsdfPrincipled` as the base shader:
 
 ```python
 mat = bpy.data.materials.new(name="MyMaterial")
+
+# IMPORTANT: bpy.data.materials.new() does NOT create a node tree automatically.
+# In Blender 5.1, use_nodes is deprecated (always True, setting it is a no-op).
+# You must manually create the node tree and default nodes.
+if not mat.node_tree:
+    # Force node tree creation (works even though use_nodes is deprecated)
+    mat.use_nodes = True
+
 nodes = mat.node_tree.nodes
-principled = nodes.get("Principled BSDF")
-if principled:
-    principled.inputs["Base Color"].default_value = (0.8, 0.2, 0.2, 1.0)
-    principled.inputs["Roughness"].default_value = 0.4
-    principled.inputs["Metallic"].default_value = 0.0
+links = mat.node_tree.links
+
+# Clear any auto-generated nodes and build from scratch
+nodes.clear()
+
+# Create Material Output
+output = nodes.new('ShaderNodeOutputMaterial')
+output.location = (300, 0)
+
+# Create Principled BSDF
+principled = nodes.new('ShaderNodeBsdfPrincipled')
+principled.location = (0, 0)
+principled.inputs["Base Color"].default_value = (0.8, 0.2, 0.2, 1.0)
+principled.inputs["Roughness"].default_value = 0.4
+principled.inputs["Metallic"].default_value = 0.0
+
+# Link BSDF → Output
+links.new(principled.outputs['BSDF'], output.inputs['Surface'])
 ```
 
-In Blender 5.1, materials already have a node tree. `use_nodes` is a deprecated
-compatibility property and does not need to be set.
+> **⚠️ Blender 5.1 material node tree warning:**
+> `bpy.data.materials.new()` creates a material **without** a node tree.
+> The old `mat.use_nodes = True` trick is deprecated (it's a no-op in 5.1,
+> scheduled for removal in 6.0). Always check `if not mat.node_tree:` and
+> create nodes explicitly. Do **not** assume `mat.node_tree.nodes` exists.
 
 ### 5.2 Color space on textures
 
@@ -316,6 +465,13 @@ for poly in obj.data.polygons:
 for poly in obj.data.polygons:
     poly.use_smooth = True
 ```
+
+> **Note:** `MeshPolygon.use_smooth` remains functional in Blender 5.1 and is the
+> correct direct-data approach for per-face shading control. However, do **not** use
+> the removed `mesh.use_auto_smooth` property — it was replaced in Blender 4.1 by
+> the **Smooth by Angle** geometry node modifier for angle-based auto-smoothing.
+> For simple flat/smooth shading as shown above, the per-polygon approach is still
+> the recommended method per Blender's "prefer direct data access" best practice.
 
 ---
 
@@ -840,7 +996,9 @@ import bpy
 obj = bpy.context.active_object
 if obj and obj.data.materials:
     mat = obj.data.materials[0]
-    if mat.use_nodes:
+    # In Blender 5.1, use_nodes is a deprecated compatibility property.
+    # Check node_tree directly instead.
+    if mat.node_tree:
         bsdf = mat.node_tree.nodes.get("Principled BSDF")
         if bsdf:
             scene = bpy.context.scene
@@ -868,9 +1026,10 @@ scene.render.ffmpeg.format = 'MPEG4'
 scene.render.ffmpeg.codec = 'H264'
 scene.render.filepath = "//render_output"
 
-# For EEVEE (fast preview renders):
+# For EEVEE (fast preview renders, Blender 5.x enum):
 scene.render.engine = 'BLENDER_EEVEE'
-
+# For Cycles, switch engine first, then configure Cycles settings:
+scene.render.engine = 'CYCLES'
 # For Cycles, configure samples after switching the scene to Cycles:
 scene.cycles.samples = 128
 ```
@@ -881,18 +1040,50 @@ scene.cycles.samples = 128
 
 After completing all modeling/scene work:
 
+### 11.1 Automated validation
+
 1. **Run the full validation script** from Section 1.
-2. **Take a viewport screenshot** using `get_viewport_screenshot` and analyze visually.
-3. **Get scene info** using `get_scene_info` to confirm object count and names.
-4. **For each key object**, use `get_object_info` to verify:
+2. **Get scene info** using `get_scene_info` to confirm object count and names.
+3. **For each key object**, use `get_object_info` to verify:
    - Location is correct
    - Scale is (1, 1, 1) — transforms should be applied
    - Polygon count is within budget
    - Bounding box makes sense
-5. **Report to the user**:
-   - Total polygon count across the scene
-   - Any warnings or issues found
-   - Screenshot for visual confirmation
+
+### 11.2 Structured visual inspection (MANDATORY)
+
+Do **not** rely on a single 3/4 view. Inspect the model from multiple angles
+to catch hidden defects (floating parts, gaps, misalignment, clipping).
+
+**Six-side inspection checklist:**
+
+| View | What to check |
+|---|---|
+| Front | Symmetry, facial features, facade alignment |
+| Back | No missing faces, back of head/body complete |
+| Left side | Arm/leg alignment, profile proportions |
+| Right side | Mirror of left, no asymmetric defects |
+| Top | Roof/top of head, no z-fighting, no gaps |
+| Bottom | Ground contact, no geometry below ground plane |
+
+After the six-side check, perform **close-up inspections** for:
+- **Joints/connections** — where limbs meet body, wheels meet axle, posts meet base
+- **Small parts** — eyes, buttons, bolts, antennae
+- **Repeated elements** — verify spacing is consistent
+
+Use `get_viewport_screenshot` after each angle to capture evidence.
+
+### 11.3 Contact verification
+
+For any parts that should physically touch, run the `check_contact()` utility
+from Section 4.4 to verify numerically. Visual closeness is not proof of contact.
+
+### 11.4 Report to the user
+
+- Total polygon count across the scene
+- Any warnings or issues found during validation
+- Results of six-side inspection (note any defects found and fixed)
+- Screenshot from the most representative angle for visual confirmation
 
 ---
 
@@ -924,3 +1115,55 @@ After completing all modeling/scene work:
 | Bones positioned outside mesh geometry | Auto-weights assign near-zero weight → parts float | Place bone head/tail **inside** the mesh part it controls |
 | Trusting auto-weights for eyes/small parts | Small geometry gets conflicting weights from nearby bones | Manually assign eye/pupil vertices to `head` bone after auto-weights |
 | Skipping post-rigging weight validation | Unweighted vertices float in animation but look fine in rest pose | Run Section 8.7 validation to detect zero-weight vertices |
+| Using `mesh.use_auto_smooth` | Removed in Blender 4.1+ | Use the **Smooth by Angle** node modifier instead |
+| Using Python threads for `bpy` calls | Crashes Blender — API is not thread-safe | Run all `bpy` operations on the main thread |
+| Skipping contact verification | Parts look close but have visible gaps | Use `check_contact()` from Section 4.4 |
+| Only inspecting from 3/4 view | Hidden defects on back, bottom, or sides | Run the six-side inspection from Section 11.2 |
+| Accessing `mat.node_tree.nodes` after `materials.new()` | `node_tree` is `None` — crashes with `AttributeError` | Check `if not mat.node_tree:` and create nodes explicitly (Section 5.1) |
+
+---
+
+## 13. Common Failure Patterns by Domain
+
+Different asset types have different failure modes. Check the relevant section
+before modeling a specific category.
+
+### 13.1 Characters (humanoid, animal, creature)
+
+| Failure | Prevention |
+|---|---|
+| Eyes/pupils float during animation | Manually assign eye vertices to `head` bone (Section 8.5) |
+| Arms detach at shoulder during motion | Ensure shoulder bone head is **inside** torso mesh |
+| Fingers/toes have zero weight | Auto-weights fail on thin extremities — assign manually |
+| Body parts overlap after posing | Apply transforms before rigging (Section 3.2) |
+| Character sinks into ground when walking | Ground-snap after every pose; validate z-min in walk cycle |
+
+### 13.2 Vehicles (cars, trucks, aircraft)
+
+| Failure | Prevention |
+|---|---|
+| Wheels clip through ground on curves | Use `path.data.dimensions = '2D'` for Follow Path (Section 9.5) |
+| Wheels not touching ground at rest | Use `check_contact()` between each wheel and chassis |
+| Vehicle banks/tilts unrealistically | 2D curve prevents banking; add manual tilt only if desired |
+| Door/hood gaps visible | Verify contact between panel objects with Section 4.4 |
+| Suspension parts float | Anchor each part to chassis using bounding-box math |
+
+### 13.3 Buildings and architecture
+
+| Failure | Prevention |
+|---|---|
+| Windows not aligned in grid | Calculate positions from wall dimensions, don't eyeball |
+| Roof overhang inconsistent | Derive overhang from building width, use constants |
+| Door too large/small for wall | Estimate door:wall height ratio before building (~0.4–0.5) |
+| Foundation floating above ground | Ground-snap the entire building after placement |
+| Repeated elements (windows, columns) have uneven spacing | Build one module, verify, then duplicate with calculated offsets |
+
+### 13.4 Mechanical/industrial assets
+
+| Failure | Prevention |
+|---|---|
+| Bolts/rivets float above surface | Use face-snapping or inset the bolt into a cut pocket |
+| Pipes don't connect at joints | Build cross-section rings and bridge edge loops at bends |
+| Panel seams have visible gaps | Use contact verification (Section 4.4) between panels |
+| Gears/wheels have too many polygons | Use cylinder with `vertices=16` or `vertices=24`, not defaults |
+| Cable endpoints don't reach sockets | Anchor curve endpoints to actual port/socket positions |
