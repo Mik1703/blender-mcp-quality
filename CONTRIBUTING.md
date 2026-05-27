@@ -26,11 +26,11 @@ If you find a pattern that doesn't work correctly in Blender 5.1, please open an
 
 ### What We're Looking For
 
-- 🐛 **Bug fixes** — Incorrect API calls, wrong enum values, deprecated patterns
-- 📝 **New sections** — Geometry Nodes, Grease Pencil, particle systems, physics, shape keys
-- ✅ **API verification** — Cross-checking examples against [official 5.1 docs](https://docs.blender.org/api/5.1/)
-- 🧪 **Test prompts** — Complex prompts that stress-test the skill and reveal gaps
-- 📖 **Documentation** — Improving explanations, adding edge cases, clarifying examples
+- **Bug fixes** — Incorrect API calls, wrong enum values, deprecated patterns
+- **New sections** — Geometry Nodes, Grease Pencil, particle systems, physics, shape keys
+- **API verification** — Cross-checking examples against [official 5.1 docs](https://docs.blender.org/api/5.1/)
+- **Test prompts** — Complex prompts that stress-test the skill and reveal gaps
+- **Documentation** — Improving explanations, adding edge cases, clarifying examples
 
 ### Code Style
 

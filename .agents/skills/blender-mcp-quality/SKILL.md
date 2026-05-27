@@ -302,6 +302,19 @@ main thread will crash Blender."
 This is typically not a concern for MCP-based workflows (each `execute_blender_code`
 call runs sequentially), but avoid spawning threads inside your scripts.
 
+### 3.12 Every new object must be linked to a collection
+
+When creating an object programmatically via data, it will not appear in the scene or the viewport until it is linked to a collection. Always link newly created objects explicitly:
+
+```python
+# Create mesh and object
+mesh_data = bpy.data.meshes.new("MyMesh")
+obj = bpy.data.objects.new("MyObject", mesh_data)
+
+# MUST link to a collection to make it visible and renderable
+bpy.context.collection.objects.link(obj)
+```
+
 ---
 
 ## 4. Object Placement & Spatial Correctness
@@ -407,17 +420,13 @@ Use `ShaderNodeBsdfPrincipled` as the base shader:
 ```python
 mat = bpy.data.materials.new(name="MyMaterial")
 
-# IMPORTANT: bpy.data.materials.new() does NOT create a node tree automatically.
 # In Blender 5.1, use_nodes is deprecated (always True, setting it is a no-op).
-# You must manually create the node tree and default nodes.
-if not mat.node_tree:
-    # Force node tree creation (works even though use_nodes is deprecated)
-    mat.use_nodes = True
-
+# The material node tree is created automatically upon calling materials.new().
+# Access it directly and clear default nodes to build your custom setup.
 nodes = mat.node_tree.nodes
 links = mat.node_tree.links
 
-# Clear any auto-generated nodes and build from scratch
+# Clear default nodes and build from scratch
 nodes.clear()
 
 # Create Material Output
@@ -435,11 +444,10 @@ principled.inputs["Metallic"].default_value = 0.0
 links.new(principled.outputs['BSDF'], output.inputs['Surface'])
 ```
 
-> **⚠️ Blender 5.1 material node tree warning:**
-> `bpy.data.materials.new()` creates a material **without** a node tree.
-> The old `mat.use_nodes = True` trick is deprecated (it's a no-op in 5.1,
-> scheduled for removal in 6.0). Always check `if not mat.node_tree:` and
-> create nodes explicitly. Do **not** assume `mat.node_tree.nodes` exists.
+> **Blender 5.1 material node tree warning:**
+> `bpy.data.materials.new()` automatically creates a material **with** a default node tree since nodes are always enabled in Blender 5.x.
+> The old `mat.use_nodes = True` trick is deprecated and setting it is a no-op.
+> Simply access `mat.node_tree` directly, and clear any default nodes using `nodes.clear()` before building your custom node tree.
 
 ### 5.2 Color space on textures
 
@@ -749,7 +757,7 @@ def find_vertices_near_bone(mesh_obj, armature_obj, bone_name, radius=0.3):
 # assign_vertices_to_bone(mesh_obj, "left_upper_arm", arm_verts)
 ```
 
-> **⚠️ When to use manual weights instead of auto-weights:**
+> **When to use manual weights instead of auto-weights:**
 >
 > - Characters with **separate body parts joined into one mesh** (arms glued to body)
 > - Any mesh with **small detail geometry** (eyes, pupils, buttons, bolts)
@@ -946,7 +954,7 @@ if cam:
                                 kp.interpolation = 'LINEAR'
 ```
 
-> **⚠️ Blender 5.1 layered/slotted Action API (CRITICAL)**
+> **Blender 5.1 layered/slotted Action API (CRITICAL)**
 >
 > Prefer channelbag access in layered actions. For robust F-Curve access, use:
 >
@@ -1119,7 +1127,8 @@ from Section 4.4 to verify numerically. Visual closeness is not proof of contact
 | Using Python threads for `bpy` calls | Crashes Blender — API is not thread-safe | Run all `bpy` operations on the main thread |
 | Skipping contact verification | Parts look close but have visible gaps | Use `check_contact()` from Section 4.4 |
 | Only inspecting from 3/4 view | Hidden defects on back, bottom, or sides | Run the six-side inspection from Section 11.2 |
-| Accessing `mat.node_tree.nodes` after `materials.new()` | `node_tree` is `None` — crashes with `AttributeError` | Check `if not mat.node_tree:` and create nodes explicitly (Section 5.1) |
+| Assuming `use_nodes` must be set to `True` | `use_nodes` is deprecated/no-op in Blender 5.0+ | Direct access to `mat.node_tree` is safe; just clear or manage default nodes |
+| Using dict-like access for built-in settings | Disabled in Blender 5.0+; throws errors (e.g., `scene['cycles']`) | Use standard attribute notation (e.g., `scene.cycles`) for registered properties |
 
 ---
 

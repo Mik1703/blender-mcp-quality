@@ -17,7 +17,7 @@
 
 ---
 
-## 🤔 The Problem
+## The Problem
 
 AI coding assistants can control Blender through the [blender-mcp](https://github.com/ahujasid/blender-mcp) MCP server — but they frequently produce broken output:
 
@@ -31,27 +31,27 @@ This skill teaches the AI to do it right — **every time**.
 
 ---
 
-## ✨ Features
+## Features
 
 | Category | What the skill enforces |
 |---|---|
-| 📋 **Planning** | Pre-modeling anatomy inventory, proportion estimation, build order, single-step discipline |
-| 🔍 **Validation** | Mandatory post-creation checks: poly count, manifold geometry, ground-plane snap, BVH intersection, contact/gap verification |
-| 📐 **Polygon Budgets** | Per-object-type limits with correct primitive settings |
-| 🦴 **Rigging** | Bone placement rules, auto-weight cleanup for small parts (eyes, buttons), floating-part detection |
-| 🎬 **Animation** | Blender 5.1 Slotted Action API (`Action→Layer→Strip→Channelbag→FCurves`), reusable helper functions |
-| 🎨 **Materials** | Principled BSDF patterns, color space rules, shading modes |
-| 💡 **Lighting** | Three-point lighting setup, all light type configurations |
-| 📷 **Camera** | Setup with TRACK_TO constraints, turntable animation, Follow Path for vehicles |
-| ⚙️ **Modifiers** | Correct type enums, application order, pre-rigging workflow |
-| 🖥️ **Rendering** | Verified EEVEE/Cycles settings, FFMPEG output configuration |
-| 🔎 **Inspection** | Six-side structured inspection protocol, close-up contact views, connection proofs |
-| ⚠️ **29 Common Mistakes** | Lookup table of errors and their fixes, all verified against 5.1 API docs |
-| 🏗️ **Domain Patterns** | Failure tables for characters, vehicles, buildings, and mechanical/industrial assets |
+| **Planning** | Pre-modeling anatomy inventory, proportion estimation, build order, single-step discipline |
+| **Validation** | Mandatory post-creation checks: poly count, manifold geometry, ground-plane snap, BVH intersection, contact/gap verification |
+| **Polygon Budgets** | Per-object-type limits with correct primitive settings |
+| **Rigging** | Bone placement rules, auto-weight cleanup for small parts (eyes, buttons), floating-part detection |
+| **Animation** | Blender 5.1 Slotted Action API (`Action→Layer→Strip→Channelbag→FCurves`), reusable helper functions |
+| **Materials** | Principled BSDF patterns, color space rules, shading modes |
+| **Lighting** | Three-point lighting setup, all light type configurations |
+| **Camera** | Setup with TRACK_TO constraints, turntable animation, Follow Path for vehicles |
+| **Modifiers** | Correct type enums, application order, pre-rigging workflow |
+| **Rendering** | Verified EEVEE/Cycles settings, FFMPEG output configuration |
+| **Inspection** | Six-side structured inspection protocol, close-up contact views, connection proofs |
+| **30 Common Mistakes** | Lookup table of errors and their fixes, all verified against 5.1 API docs |
+| **Domain Patterns** | Failure tables for characters, vehicles, buildings, and mechanical/industrial assets |
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 **Requirements:** [Blender 5.1](https://www.blender.org/download/) + [blender-mcp](https://github.com/ahujasid/blender-mcp) MCP server + any AI coding assistant that supports MCP (OpenCode, Google Antigravity, Codex, Claude Code, Cursor, etc.)
 
@@ -72,49 +72,49 @@ Open the project folder in your AI coding assistant, connect to Blender via [ble
 
 ---
 
-## 📖 What's Inside
+## What's Inside
 
 The skill file (`SKILL.md`) contains **14 sections** (~1,150 lines) covering every aspect of Blender 5.1 scripting:
 
 ```
 SKILL.md
-├── 0.  Pre-Modeling Planning (anatomy, proportions, build order)
-├── 1.  Mandatory Post-Creation Validation Script
-├── 2.  Polygon Budget Guidelines
-├── 3.  Correct Blender 5.1 Python API Usage
-├── 4.  Object Placement & Spatial Correctness (with contact/gap verification)
-├── 5.  Materials & Shading
-├── 6.  Lighting & Camera Setup
-├── 7.  Modifiers
-├── 8.  Armature & Rigging (with weight cleanup)
-├── 9.  Animation (Slotted Action API)
-├── 10. Render Settings
-├── 11. Post-Completion Workflow (with six-side inspection protocol)
-├── 12. Common Mistakes to Avoid (29 entries)
-└── 13. Common Failure Patterns by Domain
+ 0.  Pre-Modeling Planning (anatomy, proportions, build order)
+ 1.  Mandatory Post-Creation Validation Script
+ 2.  Polygon Budget Guidelines
+ 3.  Correct Blender 5.1 Python API Usage
+ 4.  Object Placement & Spatial Correctness (with contact/gap verification)
+ 5.  Materials & Shading
+ 6.  Lighting & Camera Setup
+ 7.  Modifiers
+ 8.  Armature & Rigging (with weight cleanup)
+ 9.  Animation (Slotted Action API)
+ 10. Render Settings
+ 11. Post-Completion Workflow (with six-side inspection protocol)
+ 12. Common Mistakes to Avoid (30 entries)
+ 13. Common Failure Patterns by Domain
 ```
 
 ---
 
-## 🎮 Usage
+## Usage
 
 Once installed, the AI will automatically follow the skill whenever it interacts with Blender. Here's an example prompt you can try:
 
 > Clear the scene. Create a low-poly cartoon robot character — box body, cylinder arms and legs, sphere head with eyes. Keep it under 3,000 polygons. Give it an armature with proper bone hierarchy. Create a 24-frame walk cycle. Add three-point lighting and a tracking camera. Apply colorful cartoon materials. Render settings at 1080p 24fps EEVEE.
 
 The AI will:
-1. ✅ **Plan** the anatomy, proportions, and build order before touching Blender
-2. ✅ Build the mesh within polygon budget
-3. ✅ Place bones **inside** each mesh part
-4. ✅ Apply auto-weights, then **fix eyes/small parts manually**
-5. ✅ Animate using the **Slotted Action API** (not the deprecated pattern)
-6. ✅ Set up lighting, camera, and render config with correct enums
-7. ✅ Run the **full validation script** and report results
-8. ✅ **Inspect** from six sides to catch hidden defects
+1.  **Plan** the anatomy, proportions, and build order before touching Blender
+2.  Build the mesh within polygon budget
+3.  Place bones **inside** each mesh part
+4.  Apply auto-weights, then **fix eyes/small parts manually**
+5.  Animate using the **Slotted Action API** (not the deprecated pattern)
+6.  Set up lighting, camera, and render config with correct enums
+7.  Run the **full validation script** and report results
+8.  **Inspect** from six sides to catch hidden defects
 
 ---
 
-## 🔗 Related Projects
+## Related Projects
 
 | Project | Description |
 |---|---|
@@ -124,13 +124,13 @@ The AI will:
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! If you'd like to help improve this skill, check out [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on reporting issues, submitting changes, and what we need help with.
 
 ---
 
-## 📜 License
+## License
 
 This project is licensed under the [MIT License](LICENSE) — use it, modify it, share it.
 
@@ -138,6 +138,6 @@ This project is licensed under the [MIT License](LICENSE) — use it, modify it,
 
 <div align="center">
 
-⭐ Star this repo if it helped your Blender AI workflow!
+ Star this repo if it helped your Blender AI workflow!
 
 </div>
